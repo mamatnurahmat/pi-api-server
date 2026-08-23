@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+*.log
+
+# File SOPS ter-encrypt BOLEH di-commit (sesuai aturan: kredensial hanya dalam bentuk SOPS)
+!.env.sops
+!*.sops.json
+!*.sops.yaml

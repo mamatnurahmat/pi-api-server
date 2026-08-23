@@ -1,0 +1,17 @@
+services:
+  pi-api-server:
+    build: .
+    container_name: pi-api-server
+    ports:
+      - "8888:8888"
+    environment:
+      PORT: "8888"
+      PI_API_KEY: ${PI_API_KEY:-}
+      PI_WORKDIR: ${PI_WORKDIR:-/workspace}
+      PI_TOOLS: ${PI_TOOLS:-read,bash,edit,write}
+    volumes:
+      # pi agent credentials + settings (read-only)
+      - ${HOME}/.pi/agent:/home/node/.pi/agent:ro
+      # working directory agent (bisa diarahkan ke project)
+      - ${PI_WORKDIR_HOST:-~/workspace}:/workspace
+    restart: unless-stopped

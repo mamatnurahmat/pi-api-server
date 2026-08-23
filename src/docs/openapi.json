@@ -1,0 +1,249 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Pi Agent API Server",
+    "description": "API untuk men-trigger pi coding agent via HTTP dengan format standar OpenAI API.\n\nEndpoint `/v1/chat/completions` kompatibel dengan OpenAI SDK (Python/JS) — cukup ganti `base_url` ke `http://localhost:8888/v1`.\n\nRoot path (`/`) menampilkan Swagger UI ini.",
+    "version": "0.1.0",
+    "contact": { "name": "mamatnurahmat" }
+  },
+  "servers": [
+    { "url": "http://localhost:8888", "description": "Local" }
+  ],
+  "tags": [
+    { "name": "chat", "description": "Chat completions (OpenAI-compatible)" },
+    { "name": "models", "description": "Daftar model" },
+    { "name": "system", "description": "Health & info" }
+  ],
+  "paths": {
+    "/v1/chat/completions": {
+      "post": {
+        "tags": ["chat"],
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Chat completion — jalankan pi agent",
+        "description": "Kirim pesan ke pi agent dan terima respons assistant. Field `model` diabaikan (agent memakai model default dari settings pi). Set `stream: true` untuk respons SSE streaming.",
+        "operationId": "createChatCompletion",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateChatCompletionRequest" },
+              "examples": {
+                "simple": {
+                  "summary": "Percakapan sederhana",
+                  "value": {
+                    "model": "pi-default",
+                    "messages": [
+                      { "role": "user", "content": "Halo, apa itu Kubernetes?" }
+                    ]
+                  }
+                },
+                "streaming": {
+                  "summary": "Streaming (SSE)",
+                  "value": {
+                    "model": "pi-default",
+                    "stream": true,
+                    "messages": [
+                      { "role": "system", "content": "Jawab singkat." },
+                      { "role": "user", "content": "list file di direktori kerja" }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respons sukses — JSON penuh (non-stream) atau SSE stream",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ChatCompletionResponse" }
+              },
+              "text/event-stream": {
+                "schema": { "type": "string" },
+                "example": "data: {\"id\":\"chatcmpl-abc\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Halo\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-abc\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+              }
+            }
+          },
+          "400": {
+            "description": "Request tidak valid",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "tags": ["models"],
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Daftar model tersedia",
+        "description": "Daftar model yang memiliki autentikasi valid (dari `~/.pi/agent/auth.json`). Format mengikuti OpenAI `/v1/models`.",
+        "operationId": "listModels",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ModelList" },
+                "example": {
+                  "object": "list",
+                  "data": [
+                    { "id": "deepseek/deepseek-v4-flash", "object": "model", "created": 0, "owned_by": "deepseek" }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": ["system"],
+        "summary": "Health check",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Server sehat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "ok" },
+                    "service": { "type": "string", "example": "pi-api-server" },
+                    "uptime": { "type": "number", "example": 12.34 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "API key dari env `PI_API_KEY` (opsional — aktif hanya jika env di-set). Klik tombol **Authorize** di kanan atas Swagger UI, lalu isi token tanpa prefix 'Bearer ' (contoh: `piak-xxxx`). Token didapat dari file `.env` server atau hasil decrypt `.env.sops`."
+      }
+    },
+    "schemas": {
+      "ChatMessage": {
+        "type": "object",
+        "required": ["role", "content"],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["system", "user", "assistant", "tool"],
+            "description": "`system` digabung sebagai instruksi prefix; `user` terakhir dikirim sebagai prompt"
+          },
+          "content": { "type": "string" }
+        }
+      },
+      "CreateChatCompletionRequest": {
+        "type": "object",
+        "required": ["messages"],
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Diabaikan (agent memakai model default pi)",
+            "default": "pi-default"
+          },
+          "messages": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ChatMessage" }
+          },
+          "stream": {
+            "type": "boolean",
+            "default": false,
+            "description": "Jika true, respons berupa Server-Sent Events"
+          },
+          "temperature": {
+            "type": "number",
+            "description": "Diabaikan (pi memakai thinkingLevel sendiri)"
+          }
+        }
+      },
+      "ChatCompletionResponse": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "example": "chatcmpl-abc123" },
+          "object": { "type": "string", "example": "chat.completion" },
+          "created": { "type": "integer", "format": "int64" },
+          "model": { "type": "string", "example": "pi/deepseek-v4-flash" },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": { "type": "integer" },
+                "message": {
+                  "type": "object",
+                  "properties": {
+                    "role": { "type": "string", "example": "assistant" },
+                    "content": { "type": "string" }
+                  }
+                },
+                "finish_reason": { "type": "string", "example": "stop" }
+              }
+            }
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "prompt_tokens": { "type": "integer" },
+              "completion_tokens": { "type": "integer" },
+              "total_tokens": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "ModelList": {
+        "type": "object",
+        "properties": {
+          "object": { "type": "string", "example": "list" },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "example": "deepseek/deepseek-v4-flash" },
+                "object": { "type": "string", "example": "model" },
+                "created": { "type": "integer" },
+                "owned_by": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "message": { "type": "string" },
+              "type": { "type": "string" },
+              "code": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

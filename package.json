@@ -1,0 +1,26 @@
+{
+  "name": "pi-api-server",
+  "version": "0.1.0",
+  "description": "Pi Agent API Server — OpenAI-compatible + Swagger UI on port 8888",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "build": "tsc",
+    "serve:dist": "node dist/index.js"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "^0.84.2",
+    "dotenv": "^17.4.2",
+    "express": "^4.21.2",
+    "swagger-ui-express": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.0",
+    "@types/swagger-ui-express": "^4.1.7",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
